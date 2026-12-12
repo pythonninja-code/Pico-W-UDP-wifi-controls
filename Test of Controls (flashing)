@@ -1,0 +1,82 @@
+import network
+import socket
+from machine import Pin
+import time
+led = Pin("LED", Pin.OUT)
+# Create Access Point
+ap = network.WLAN(network.AP_IF)
+ap.active(True)
+ap.config(
+    essid="Pico_Controls",
+    password="picopass"
+)
+print("AP started")
+print(ap.ifconfig())
+
+html = f"""
+    <!DOCTYPE html>
+    <html>
+    <head>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+      body {{
+        font-family: Arial, sans-serif;
+        text-align: center;
+        margin-top: 30px;
+      }}
+      form {{
+        margin: 15px 0;
+      }}
+      input[type="submit"] {{
+        font-size: 24px;
+        padding: 20px 40px;
+        width: 90%;
+        border-radius: 10px;
+        border: none;
+        background-color: #007BFF;
+        color: white;
+      }}
+      input[type="submit"]:active {{
+        background-color: #0056b3;
+      }}
+    </style>
+    </head>
+    <body>
+        <form action="/on">
+            <input type="submit" value="Light on" />
+        </form>
+        <form action="/off">
+            <input type="submit" value="Light off" />
+        </form>
+        <form action="/flash">
+            <input type="submit" value="Flashing" />
+        </form>
+      
+    </body>
+    </html>
+    """ 
+
+# Create web server
+addr = socket.getaddrinfo("0.0.0.0", 80)[0][-1]
+server = socket.socket()
+server.bind(addr)
+server.listen(1)
+print("Web server running")
+while True:
+    client, address = server.accept()
+    request = client.recv(1024).decode()
+    if "/on" in request:
+        led.on()
+    elif "/off" in request:
+        led.off()
+    elif "/flash" in request:
+        for x in range(5):
+            led.on()
+            time.sleep(0.2)
+            led.off()
+            time.sleep(0.2)
+    client.send("HTTP/1.0 200 OK\r\nContent-type: text/html\r\n\r\n")
+    client.send(html)
+    client.close()
+
+
