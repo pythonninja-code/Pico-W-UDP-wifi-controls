@@ -1,0 +1,105 @@
+import network
+import socket
+from machine import Pin
+from neopixel import Neopixel
+import time
+
+numpix = 10
+strip = Neopixel(numpix, 0, 15, "GRB")
+red = (255, 0, 0)
+blue = (50, 150, 255)
+green = (100, 255, 150)
+blank = (0,0,0)
+
+led = Pin("LED", Pin.OUT)
+# Create Access Point
+ap = network.WLAN(network.AP_IF)
+ap.active(True)
+ap.config(
+    essid="Pico_Controls",
+    password="picopass"
+)
+print("AP started")
+print(ap.ifconfig())
+
+html = f"""
+    <!DOCTYPE html>
+    <html>
+    <head>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+      body {{
+        font-family: Arial, sans-serif;
+        text-align: center;
+        margin-top: 30px;
+      }}
+      form {{
+        margin: 15px 0;
+      }}
+      input[type="submit"] {{
+        font-size: 24px;
+        padding: 20px 40px;
+        width: 90%;
+        border-radius: 10px;
+        border: none;
+        background-color: #007BFF;
+        color: white;
+      }}
+      input[type="submit"]:active {{
+        background-color: #0056b3;
+      }}
+    </style>
+    </head>
+    <body>
+        <form action="/bright_red">
+            <input type="submit" value="Bright Red" />
+        </form>
+        <form action="/dim_red">
+            <input type="submit" value="Dim Red" />
+        </form>
+        <form action="/blue">
+            <input type="submit" value="Blue" />
+        </form>
+        <form action="/green">
+            <input type="submit" value="Green" />
+        </form>
+        <form action="/off">
+            <input type="submit" value="Off" />
+        </form>
+    </body>
+    </html>
+    """ 
+
+# Create web server
+addr = socket.getaddrinfo("0.0.0.0", 80)[0][-1]
+server = socket.socket()
+server.bind(addr)
+server.listen(1)
+print("Web server running")
+while True:
+    client, address = server.accept()
+    request = client.recv(1024).decode()
+    if "/bright_red" in request:
+        strip.brightness(255)
+        strip.fill(red)
+        strip.show()
+    elif "/dim_red" in request:
+        strip.brightness(35)
+        strip.fill(red)
+        strip.show()   
+    elif "/blue" in request:
+        strip.brightness(255)
+        strip.fill(blue)
+        strip.show()
+    elif "/green" in request:
+        strip.brightness(255)
+        strip.fill(green)
+        strip.show()    
+    elif "/off" in request:
+        strip.fill(blank)
+        strip.show()
+    client.send("HTTP/1.0 200 OK\r\nContent-type: text/html\r\n\r\n")
+    client.send(html)
+    client.close()
+
+
