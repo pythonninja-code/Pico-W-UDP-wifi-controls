@@ -1,3 +1,8 @@
+####UDP WIFI connection controlling Pico W
+###Browser buttons make on-board green LED flash fast or slow
+###This demonstrates non blocking code that respond to browser commands at all times
+###Input commands are no longer blocked in a loop
+
 import network
 import socket
 from machine import Pin
