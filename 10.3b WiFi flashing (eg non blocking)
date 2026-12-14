@@ -1,0 +1,120 @@
+import network
+import socket
+from machine import Pin
+import time
+
+led = Pin("LED", Pin.OUT)
+
+# Variables for flashing
+flashing = False
+interval = 200
+last_time = time.ticks_ms()
+
+# Create Access Point
+ap = network.WLAN(network.AP_IF)
+ap.active(True)
+ap.config(
+    essid="Pico_Controls",
+    password="picopass"
+)
+
+print("AP started")
+print(ap.ifconfig())
+
+html = """
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+body {
+    font-family: Arial, sans-serif;
+    text-align: center;
+    margin-top: 30px;
+}
+form {
+    margin: 15px 0;
+}
+input[type="submit"] {
+    font-size: 24px;
+    padding: 20px 40px;
+    width: 90%;
+    border-radius: 10px;
+    border: none;
+    background-color: #007BFF;
+    color: white;
+}
+</style>
+</head>
+<body>
+    <form action="/fast_flash">
+        <input type="submit" value="Fast Flash" />
+    </form>
+    <form action="/slow_flash">
+        <input type="submit" value="Slow Flash" />
+    </form>
+    <form action="/off">
+        <input type="submit" value="Off" />
+    </form>
+</body>
+</html>
+"""
+
+# Create web server
+server = socket.socket()
+addr = socket.getaddrinfo("0.0.0.0", 80)[0][-1]
+server.bind(addr)
+server.listen(1)
+
+# Make the server non-blocking
+server.setblocking(False)
+
+print("Web server running")
+
+
+# Function to control LED flashing
+def flash():
+    global last_time
+
+    if flashing:
+        current_time = time.ticks_ms()
+
+        if time.ticks_diff(current_time, last_time) >= interval:
+            led.toggle()
+            last_time = current_time
+
+
+while True:
+    try:
+        client, address = server.accept()
+    except OSError:
+        pass
+
+    else:
+        client.settimeout(0.2)
+        try:
+            request = client.recv(1024).decode()
+            if "/fast_flash" in request:
+                interval = 200
+                flashing = True
+                last_time = time.ticks_ms()
+            elif "/slow_flash" in request:
+                interval = 700
+                flashing = True
+                last_time = time.ticks_ms()
+            elif "/off" in request:
+                flashing = False
+                led.off()
+
+            client.send(b"HTTP/1.0 200 OK\r\n")
+            client.send(b"Content-type: text/html\r\n\r\n")
+            client.send(html.encode())
+
+        except OSError:
+            pass
+
+        finally:
+            client.close()
+
+    # Check whether the LED needs toggling
+    flash()
